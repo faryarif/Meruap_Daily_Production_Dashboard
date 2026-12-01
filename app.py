@@ -38,8 +38,6 @@ def render_decline_contributors(trend, locations, selected_date, field):
         st.caption("No comparable wells show an oil decline in this review window.")
         return
 
-    st.caption("Drag along the Y-axis to adjust its scale; double-click the axis to reset it.")
-
     fig = px.bar(
         declined,
         x="Well",
@@ -52,15 +50,9 @@ def render_decline_contributors(trend, locations, selected_date, field):
     apply_dark_layout(fig, 390)
     fig.update_layout(
         xaxis=dict(title=None, categoryorder="array", categoryarray=declined["Well"].tolist()),
-        yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", autorange=True, rangemode="tozero", fixedrange=False),
-        dragmode="zoom",
-        uirevision="decline_contributor_axis",
+        yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", autorange="reversed", rangemode="tozero"),
     )
-    st.plotly_chart(
-        fig,
-        use_container_width=True,
-        config={"displayModeBar": True, "scrollZoom": True},
-    )
+    st.plotly_chart(fig, use_container_width=True)
 
 
 def calculate_well_alerts(current_df, previous_df, water_cut_assessments):
