@@ -38,6 +38,17 @@ def render_decline_contributors(trend, locations, selected_date, field):
         st.caption("No comparable wells show an oil decline in this review window.")
         return
 
+    max_decline_scale = st.slider(
+        "Y-axis scale: maximum decline (BOPD)",
+        min_value=0.5,
+        max_value=50.0,
+        value=5.0,
+        step=0.5,
+        format="%.1f",
+        key="decline_contributor_y_axis_scale",
+        help="Sets the chart range from 0 to the selected negative BOPD value.",
+    )
+
     fig = px.bar(
         declined,
         x="Well",
@@ -50,7 +61,7 @@ def render_decline_contributors(trend, locations, selected_date, field):
     apply_dark_layout(fig, 390)
     fig.update_layout(
         xaxis=dict(title=None, categoryorder="array", categoryarray=declined["Well"].tolist()),
-        yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", autorange="reversed", rangemode="tozero"),
+        yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", range=[-max_decline_scale, 0]),
     )
     st.plotly_chart(fig, use_container_width=True)
 
