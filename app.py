@@ -322,32 +322,7 @@ else:
         st.session_state["well_decline_selected_well"] = top_well
 
     selected_well = st.session_state["well_decline_selected_well"]
-    graph_slot = st.container()
-
-    # Keep metric toggles above the well and period controls below the graph.
-    enabled_metrics = []
-    default_metrics = {"BOPD", "Water Cut %"}
-    toggle_columns = st.columns(len(metric_options))
-    for index, label in enumerate(metric_options):
-        with toggle_columns[index]:
-            if st.checkbox(
-                label,
-                value=(label in default_metrics),
-                key=f"well_decline_show_v2_{index}",
-            ):
-                enabled_metrics.append(label)
-
-    well_control, period_control = st.columns([2, 1])
-    with well_control:
-        st.selectbox("Select a well", options, key="well_decline_selected_well")
-    with period_control:
-        history_period = st.selectbox(
-            "Well history period",
-            ["90 Days", "1 Year", "3 Years", "5 Years", "10 Years"],
-            index=0,
-            key="well_decline_history_period",
-        )
-
+    history_period = st.session_state.get("well_decline_history_period", "90 Days")
     history_end = pd.Timestamp(selected_date).normalize()
     if history_period.endswith("Days"):
         history_start = history_end - pd.Timedelta(
@@ -357,6 +332,8 @@ else:
         history_start = history_end - pd.DateOffset(
             years=int(history_period.split()[0])
         )
+
+    history_view = None
     try:
         with st.spinner(f"Loading {history_period.lower()} of history for {selected_well}..."):
             well_history = read_well_history(
@@ -364,82 +341,109 @@ else:
                 history_start.strftime("%Y-%m-%d"),
                 history_end.strftime("%Y-%m-%d"),
             )
-        with graph_slot:
-            if well_history.empty:
-                st.caption(f"No history found for {selected_well} in the selected period.")
+
+        if well_history.empty:
+            st.caption(f"No history found for {selected_well} in the selected period.")
+        else:
+            history_view = well_history.copy()
+            history_view["date"] = pd.to_datetime(history_view["date"], errors="coerce")
+            history_view = (
+                history_view.dropna(subset=["date"])
+                .sort_values("date")
+                .drop_duplicates("date", keep="last")
+                .reset_index(drop=True)
+            )
+
+            if history_view.empty:
+                st.caption(f"No valid dated history found for {selected_well}.")
             else:
-                history_view = well_history.copy()
-                history_view["date"] = pd.to_datetime(history_view["date"], errors="coerce")
-                history_view = (
-                    history_view.dropna(subset=["date"])
-                    .sort_values("date")
-                    .drop_duplicates("date", keep="last")
-                    .reset_index(drop=True)
+                latest = history_view.iloc[-1]
+                prior = history_view.iloc[-2] if len(history_view) > 1 else None
+                oil_values = pd.to_numeric(history_view["OIL"], errors="coerce").dropna()
+                latest_oil = float(latest.get("OIL", 0) or 0)
+                latest_wc = float(latest.get("water_cut_pct", 0) or 0)
+                latest_gas = float(latest.get("GAS", 0) or 0)
+                latest_oil_delta = (
+                    f"{latest_oil - float(prior.get('OIL', 0) or 0):+,.1f} BOPD vs prior record"
+                    if prior is not None else None
+                )
+                wc_delta = (
+                    f"{latest_wc - float(prior.get('water_cut_pct', 0) or 0):+,.1f} pp vs prior record"
+                    if prior is not None else None
+                )
+                recent_oil = oil_values.tail(7)
+                prior_oil_values = oil_values.iloc[max(0, len(oil_values) - 14):max(0, len(oil_values) - 7)]
+                avg_delta = (
+                    f"{recent_oil.mean() - prior_oil_values.mean():+,.1f} BOPD vs prior 7 records"
+                    if not recent_oil.empty and not prior_oil_values.empty else None
                 )
 
-                if history_view.empty:
-                    st.caption(f"No valid dated history found for {selected_well}.")
-                else:
-                    latest = history_view.iloc[-1]
-                    prior = history_view.iloc[-2] if len(history_view) > 1 else None
-                    oil_values = pd.to_numeric(history_view["OIL"], errors="coerce").dropna()
-                    latest_oil = float(latest.get("OIL", 0) or 0)
-                    latest_wc = float(latest.get("water_cut_pct", 0) or 0)
-                    latest_gas = float(latest.get("GAS", 0) or 0)
-                    latest_oil_delta = (
-                        f"{latest_oil - float(prior.get('OIL', 0) or 0):+,.1f} BOPD vs prior record"
-                        if prior is not None else None
-                    )
-                    wc_delta = (
-                        f"{latest_wc - float(prior.get('water_cut_pct', 0) or 0):+,.1f} pp vs prior record"
-                        if prior is not None else None
-                    )
-                    recent_oil = oil_values.tail(7)
-                    prior_oil_values = oil_values.iloc[max(0, len(oil_values) - 14):max(0, len(oil_values) - 7)]
-                    avg_delta = (
-                        f"{recent_oil.mean() - prior_oil_values.mean():+,.1f} BOPD vs prior 7 records"
-                        if not recent_oil.empty and not prior_oil_values.empty else None
-                    )
+                st.markdown(f"#### {selected_well} · Well performance")
+                st.caption(
+                    f"Report date: {latest['date']:%d %b %Y} · "
+                    f"History range: {history_view['date'].iloc[0]:%d %b %Y} – {latest['date']:%d %b %Y}"
+                )
+                card1, card2, card3, card4 = st.columns(4)
+                card1.metric("Latest Oil Rate", f"{latest_oil:,.1f} BOPD", latest_oil_delta)
+                card2.metric(
+                    "7-record Avg Oil",
+                    f"{recent_oil.mean():,.1f} BOPD" if not recent_oil.empty else "—",
+                    avg_delta,
+                )
+                card3.metric("Latest Water Cut", f"{latest_wc:,.1f}%", wc_delta)
+                card4.metric("Latest Gas", f"{latest_gas:,.1f} MCF")
 
-                    st.markdown(f"#### {selected_well} · Well performance")
-                    st.caption(
-                        f"Report date: {latest['date']:%d %b %Y} · "
-                        f"History range: {history_view['date'].iloc[0]:%d %b %Y} – {latest['date']:%d %b %Y}"
-                    )
-                    card1, card2, card3, card4 = st.columns(4)
-                    card1.metric("Latest Oil Rate", f"{latest_oil:,.1f} BOPD", latest_oil_delta)
-                    card2.metric(
-                        "7-record Avg Oil",
-                        f"{recent_oil.mean():,.1f} BOPD" if not recent_oil.empty else "—",
-                        avg_delta,
-                    )
-                    card3.metric("Latest Water Cut", f"{latest_wc:,.1f}%", wc_delta)
-                    card4.metric("Latest Gas", f"{latest_gas:,.1f} MCF")
-
-                    st.plotly_chart(
-                        make_well_history_multi_fig(history_view, enabled_metrics),
-                        use_container_width=True,
-                    )
-                    st.caption(
-                        "Changes compare available records in this selected period; "
-                        "they show timing and size, not operational cause."
-                    )
-                    with st.expander("Daily well history table"):
-                        table = history_view[
-                            [column for column in ["date", "OIL", "bfpd", "WATER", "water_cut_pct", "GAS"] if column in history_view.columns]
-                        ].rename(columns={
-                            "date": "Date",
-                            "OIL": "Oil (BOPD)",
-                            "bfpd": "Liquid (BFPD)",
-                            "WATER": "Water (BWPD)",
-                            "water_cut_pct": "Water Cut (%)",
-                            "GAS": "Gas (MCF)",
-                        })
-                        table["Date"] = table["Date"].dt.strftime("%d/%m/%Y")
-                        st.dataframe(table, hide_index=True, use_container_width=True)
     except Exception as exc:
-        with graph_slot:
-            st.warning(f"Well history unavailable: {exc}")
+        st.warning(f"Well history unavailable: {exc}")
+
+# Keep metric toggles above the graph; well and period controls remain below it.
+enabled_metrics = []
+default_metrics = {"BOPD", "Water Cut %"}
+toggle_columns = st.columns(len(metric_options))
+for index, label in enumerate(metric_options):
+    with toggle_columns[index]:
+        if st.checkbox(
+            label,
+            value=(label in default_metrics),
+            key=f"well_decline_show_v2_{index}",
+        ):
+            enabled_metrics.append(label)
+
+if history_view is not None and not history_view.empty:
+    st.plotly_chart(
+        make_well_history_multi_fig(history_view, enabled_metrics),
+        use_container_width=True,
+    )
+    st.caption(
+        "Changes compare available records in this selected period; "
+        "they show timing and size, not operational cause."
+    )
+
+well_control, period_control = st.columns([2, 1])
+with well_control:
+    st.selectbox("Select a well", options, key="well_decline_selected_well")
+with period_control:
+    st.selectbox(
+        "Well history period",
+        ["90 Days", "1 Year", "3 Years", "5 Years", "10 Years"],
+        index=0,
+        key="well_decline_history_period",
+    )
+
+if history_view is not None and not history_view.empty:
+    with st.expander("Daily well history table"):
+        table = history_view[
+            [column for column in ["date", "OIL", "bfpd", "WATER", "water_cut_pct", "GAS"] if column in history_view.columns]
+        ].rename(columns={
+            "date": "Date",
+            "OIL": "Oil (BOPD)",
+            "bfpd": "Liquid (BFPD)",
+            "WATER": "Water (BWPD)",
+            "water_cut_pct": "Water Cut (%)",
+            "GAS": "Gas (MCF)",
+        })
+        table["Date"] = table["Date"].dt.strftime("%d/%m/%Y")
+        st.dataframe(table, hide_index=True, use_container_width=True)
 
 render_decline_review(trend_df, locations_df, selected_date_str, field_filter)
 
