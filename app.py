@@ -307,9 +307,9 @@ with contributor_col:
 st.subheader("Well Decline Trend")
 options = filtered["ALIAS"].tolist()
 metric_options = {
-    "BOPD": ("OIL", "#22c55e", "rgba(34,197,94,0.2)", "BOPD"),
     "BFPD": ("bfpd", "#eab308", "rgba(234,179,9,0.2)", "BFPD"),
     "BWPD": ("WATER", "#38bdf8", "rgba(56,189,248,0.2)", "BWPD"),
+    "BOPD": ("OIL", "#22c55e", "rgba(34,197,94,0.2)", "BOPD"),
     "Water Cut %": ("water_cut_pct", "#38bdf8", "rgba(56,189,248,0.15)", "Water Cut (%)"),
     "Gas (MCF)": ("GAS", "#f97316", "rgba(249,115,22,0.2)", "MCF"),
 }
