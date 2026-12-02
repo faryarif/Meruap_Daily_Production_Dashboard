@@ -321,8 +321,18 @@ else:
     if st.session_state.get("well_decline_selected_well") not in options:
         st.session_state["well_decline_selected_well"] = top_well
 
-    selected_well = st.session_state["well_decline_selected_well"]
-    history_period = st.session_state.get("well_decline_history_period", "90 Days")
+    well_control, period_control = st.columns([2, 1])
+    with well_control:
+        selected_well = st.selectbox(
+            "Select a well", options, key="well_decline_selected_well"
+        )
+    with period_control:
+        history_period = st.selectbox(
+            "Well history period",
+            ["90 Days", "1 Year", "3 Years", "5 Years", "10 Years"],
+            index=0,
+            key="well_decline_history_period",
+        )
     history_end = pd.Timestamp(selected_date).normalize()
     if history_period.endswith("Days"):
         history_start = history_end - pd.Timedelta(
@@ -417,17 +427,6 @@ if history_view is not None and not history_view.empty:
     st.caption(
         "Changes compare available records in this selected period; "
         "they show timing and size, not operational cause."
-    )
-
-well_control, period_control = st.columns([2, 1])
-with well_control:
-    st.selectbox("Select a well", options, key="well_decline_selected_well")
-with period_control:
-    st.selectbox(
-        "Well history period",
-        ["90 Days", "1 Year", "3 Years", "5 Years", "10 Years"],
-        index=0,
-        key="well_decline_history_period",
     )
 
 if history_view is not None and not history_view.empty:
