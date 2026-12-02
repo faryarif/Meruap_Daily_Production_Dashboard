@@ -432,7 +432,7 @@ if history_view is not None and not history_view.empty:
 if history_view is not None and not history_view.empty:
     with st.expander("Daily well history table"):
         table = history_view[
-            [column for column in ["date", "OIL", "bfpd", "WATER", "water_cut_pct", "GAS"] if column in history_view.columns]
+            [column for column in ["date", "bfpd", "WATER", "OIL", "water_cut_pct", "GAS"] if column in history_view.columns]
         ].rename(columns={
             "date": "Date",
             "OIL": "Oil (BOPD)",
