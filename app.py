@@ -406,18 +406,18 @@ else:
     except Exception as exc:
         st.warning(f"Well history unavailable: {exc}")
 
-# Keep metric toggles above the graph; well and period controls remain below it.
-enabled_metrics = []
+# Keep metric selection above the graph; well and period controls remain below it.
 default_metrics = {"BOPD", "Water Cut %"}
-toggle_columns = st.columns(len(metric_options))
-for index, label in enumerate(metric_options):
-    with toggle_columns[index]:
-        if st.checkbox(
-            label,
-            value=(label in default_metrics),
-            key=f"well_decline_show_v2_{index}",
-        ):
-            enabled_metrics.append(label)
+enabled_metrics = st.segmented_control(
+    "Metrics",
+    options=list(metric_options),
+    selection_mode="multi",
+    default=[label for label in metric_options if label in default_metrics],
+    wrap=True,
+    key="well_decline_metrics",
+)
+if enabled_metrics is None:
+    enabled_metrics = []
 
 if history_view is not None and not history_view.empty:
     st.plotly_chart(
