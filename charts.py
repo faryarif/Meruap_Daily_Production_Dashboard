@@ -85,9 +85,9 @@ def make_well_history_fig(well_history, y_col, line_color, fill_color, y_title):
 def make_well_history_multi_fig(well_history, selected_metrics):
     """Overlay selected well series with separate axes for different units."""
     series = [
-        ("BOPD", "OIL", "#22c55e", "y", "BOPD"),
         ("BFPD", "bfpd", "#eab308", "y", "BFPD"),
         ("BWPD", "WATER", "#38bdf8", "y", "BWPD"),
+        ("BOPD", "OIL", "#22c55e", "y", "BOPD"),
         ("Water Cut %", "water_cut_pct", "#a855f7", "y2", "%"),
         ("Gas (MCF)", "GAS", "#f97316", "y3", "MCF"),
     ]
