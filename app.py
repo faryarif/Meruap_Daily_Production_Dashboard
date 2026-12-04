@@ -17,7 +17,7 @@ from well_standings import render_well_standings
 
 
 def render_decline_contributors(trend, locations, selected_date, field):
-    """Show the ranked oil-decline chart without requiring the full review toggle."""
+    """Show the ranked oil-decline chart and return the lowest decline well."""
     import plotly.express as px
 
     try:
@@ -36,7 +36,7 @@ def render_decline_contributors(trend, locations, selected_date, field):
     )
     if declined.empty:
         st.caption("No comparable wells show an oil decline in this review window.")
-        return
+        return None
 
     fig = px.bar(
         declined,
@@ -53,6 +53,7 @@ def render_decline_contributors(trend, locations, selected_date, field):
         yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", autorange="reversed", rangemode="tozero"),
     )
     st.plotly_chart(fig, use_container_width=True)
+    return declined["Well"].iloc[-1]
 
 
 def calculate_well_alerts(current_df, previous_df, water_cut_assessments):
@@ -302,7 +303,7 @@ with top_col:
     st.plotly_chart(make_top_wells_bar(filtered), use_container_width=True)
 with contributor_col:
     st.subheader("Top 10 Oil Decline Contributors")
-    render_decline_contributors(trend_df, locations_df, selected_date_str, field_filter)
+    decline_well = render_decline_contributors(trend_df, locations_df, selected_date_str, field_filter)
 
 st.subheader("Well Decline Trend")
 options = filtered["ALIAS"].tolist()
@@ -317,9 +318,16 @@ metric_options = {
 if not options:
     st.caption("No wells to display for this filter.")
 else:
-    top_well = filtered.sort_values("OIL", ascending=False).iloc[0]["ALIAS"]
-    if st.session_state.get("well_decline_selected_well") not in options:
-        st.session_state["well_decline_selected_well"] = top_well
+    # The contributor chart already computed the review; use its lowest decline well as the default.
+    if decline_well and decline_well in options:
+        default_well = decline_well
+    else:
+        default_well = filtered.sort_values("OIL", ascending=False).iloc[0]["ALIAS"]
+
+    selection_key = f"{selected_date_str}|{field_filter}"
+    if st.session_state.get("well_decline_selection_key") != selection_key:
+        st.session_state["well_decline_selection_key"] = selection_key
+        st.session_state["well_decline_selected_well"] = default_well
 
     well_control, period_control = st.columns([2, 1])
     with well_control:
