@@ -415,7 +415,7 @@ else:
         st.warning(f"Well history unavailable: {exc}")
 
 # Keep metric selection above the graph; well and period controls remain below it.
-default_metrics = {"BOPD", "Water Cut %"}
+default_metrics = {"BFPD", "BOPD", "Water Cut %"}
 enabled_metrics = st.segmented_control(
     "Metrics",
     options=list(metric_options),
