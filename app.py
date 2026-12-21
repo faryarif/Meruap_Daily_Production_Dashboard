@@ -16,8 +16,8 @@ from water_cut_alerts import assess_water_cut
 from well_standings import render_well_standings
 
 
-def render_decline_contributors(trend, locations, selected_date, field):
-    """Show the ranked oil-decline chart and return the lowest decline well."""
+def render_decline_contributors(trend, locations, selected_date, field, options, selection_key):
+    """Show the ranked oil-decline chart and return its lowest decline well metadata."""
     import plotly.express as px
 
     try:
@@ -52,8 +52,27 @@ def render_decline_contributors(trend, locations, selected_date, field):
         xaxis=dict(title=None, categoryorder="array", categoryarray=declined["Well"].tolist()),
         yaxis=dict(title="Change in average oil (BOPD)", tickformat=",.1f", autorange="reversed", rangemode="tozero"),
     )
-    st.plotly_chart(fig, use_container_width=True)
-    return declined["Well"].iloc[-1]
+    event = st.plotly_chart(
+        fig,
+        use_container_width=True,
+        key=f"decline_contributors_selection_{selection_key}",
+        on_select="rerun",
+        selection_mode="points",
+    )
+    point_indices = event.selection.point_indices
+    if point_indices:
+        point_index = point_indices[0]
+        if 0 <= point_index < len(declined):
+            clicked_well = str(declined.iloc[point_index]["Well"])
+            if clicked_well in options:
+                st.session_state["well_decline_selected_well"] = clicked_well
+                st.session_state["well_decline_selection_key"] = selection_key
+    st.caption("Click a bar to use that well in the trend below.")
+    return {
+        "well": declined.iloc[-1]["Well"],
+        "change_bopd": float(declined.iloc[-1]["Change BOPD"]),
+        "end": review["end"],
+    }
 
 
 def calculate_well_alerts(current_df, previous_df, water_cut_assessments):
@@ -297,16 +316,19 @@ if not trend_df.empty:
 else:
     st.caption("No history yet - upload data to see the trend.")
 
+options = filtered["ALIAS"].tolist()
+selection_key = f"{selected_date_str}|{field_filter}"
 top_col, contributor_col = st.columns(2)
 with top_col:
     st.subheader("Top 10 Producing Wells")
     st.plotly_chart(make_top_wells_bar(filtered), use_container_width=True)
 with contributor_col:
     st.subheader("Top 10 Oil Decline Contributors")
-    decline_well = render_decline_contributors(trend_df, locations_df, selected_date_str, field_filter)
+    decline_info = render_decline_contributors(
+        trend_df, locations_df, selected_date_str, field_filter, options, selection_key
+    )
 
 st.subheader("Well Decline Trend")
-options = filtered["ALIAS"].tolist()
 metric_options = {
     "BFPD": ("bfpd", "#eab308", "rgba(234,179,9,0.2)", "BFPD"),
     "BWPD": ("WATER", "#38bdf8", "rgba(56,189,248,0.2)", "BWPD"),
@@ -318,18 +340,26 @@ metric_options = {
 if not options:
     st.caption("No wells to display for this filter.")
 else:
-    # The contributor chart already computed the review; use its lowest decline well as the default.
-    if decline_well and decline_well in options:
-        default_well = decline_well
+    # The contributor chart already computed the review; use its lowest decline well as default.
+    if decline_info and decline_info["well"] in options:
+        default_well = decline_info["well"]
     else:
         default_well = filtered.sort_values("OIL", ascending=False).iloc[0]["ALIAS"]
 
-    selection_key = f"{selected_date_str}|{field_filter}"
+    if decline_info and default_well == decline_info["well"]:
+        st.caption(
+            f"Default well: {default_well} · "
+            f"{decline_info['change_bopd']:,.1f} BOPD change · "
+            f"review through {decline_info['end']:%d %b %Y}"
+        )
+    else:
+        st.caption(f"Default well: {default_well} · highest oil producer for this filter.")
+
     if st.session_state.get("well_decline_selection_key") != selection_key:
         st.session_state["well_decline_selection_key"] = selection_key
         st.session_state["well_decline_selected_well"] = default_well
 
-    well_control, period_control = st.columns([2, 1])
+    well_control, period_control, reset_control = st.columns([2, 1, 1])
     with well_control:
         selected_well = st.selectbox(
             "Select a well", options, key="well_decline_selected_well"
@@ -341,6 +371,15 @@ else:
             index=0,
             key="well_decline_history_period",
         )
+    with reset_control:
+        if st.button(
+            "Reset to auto",
+            key="well_decline_reset",
+            help="Return to the default decline well for the current report date and field.",
+        ):
+            st.session_state["well_decline_selected_well"] = default_well
+            st.session_state["well_decline_selection_key"] = selection_key
+            st.rerun()
     history_end = pd.Timestamp(selected_date).normalize()
     if history_period.endswith("Days"):
         history_start = history_end - pd.Timedelta(
