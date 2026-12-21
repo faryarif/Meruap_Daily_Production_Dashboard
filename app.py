@@ -372,14 +372,16 @@ else:
             key="well_decline_history_period",
         )
     with reset_control:
-        if st.button(
+        def reset_well_decline():
+            st.session_state["well_decline_selected_well"] = default_well
+            st.session_state["well_decline_selection_key"] = selection_key
+
+        st.button(
             "Reset to auto",
             key="well_decline_reset",
             help="Return to the default decline well for the current report date and field.",
-        ):
-            st.session_state["well_decline_selected_well"] = default_well
-            st.session_state["well_decline_selection_key"] = selection_key
-            st.rerun()
+            on_click=reset_well_decline,
+        )
     history_end = pd.Timestamp(selected_date).normalize()
     if history_period.endswith("Days"):
         history_start = history_end - pd.Timedelta(
