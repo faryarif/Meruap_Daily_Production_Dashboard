@@ -8,13 +8,12 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from access_control import render_app_header, require_access
+from access_control import render_app_header
 
 from styles import inject_styles
 from whatsapp_daily_report import parse_whatsapp_report, read_reports, save_report
 
 st.set_page_config(page_title="WhatsApp Daily Report", page_icon="📋", layout="wide", initial_sidebar_state="collapsed")
-require_access()
 inject_styles(st)
 render_app_header("whatsapp")
 
