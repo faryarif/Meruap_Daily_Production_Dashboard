@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from access_control import render_app_header, require_access
+from access_control import render_app_header
 
 from constants import APP_TITLE, PAGE_ICON
 from monthly_reconciliation import (
@@ -31,7 +31,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
-require_access()
 inject_styles(st)
 render_app_header("monthly")
 
